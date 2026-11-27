@@ -137,10 +137,14 @@ python3 scripts/record_demo_video.py
 ### 4.2 S2 · 观测器：坐标链路、时间同步与 PnP 选型
 
 1. **坐标变换链路**：严格对齐 Daedalus `src/ros2/plugin.rs` 的 TF 树：
-   $$\mathbf{p}_{\text{odom}} = \mathbf{T}_{\text{odom}}^{\text{gimbal}} \cdot \mathbf{T}_{\text{gimbal}}^{\text{cam\_link}} \cdot \mathbf{T}_{\text{cam\_link}}^{\text{optical}} \cdot \mathbf{p}_{\text{cam}}$$
+
+   ```math
+   \mathbf{p}_{\text{odom}} = \mathbf{T}_{\text{odom}}^{\text{gimbal}} \cdot \mathbf{T}_{\text{gimbal}}^{\text{cam\_link}} \cdot \mathbf{T}_{\text{cam\_link}}^{\text{optical}} \cdot \mathbf{p}_{\text{cam}}
+   ```
+
    其中 `TimeSyncedTFBuffer` 对所有 TF 边在图像精确时间戳 `image.header.stamp` 处进行**平移线性插值 + 四元数 SLERP 球面插值**，拒绝使用 `latest` 引入的运动视差。
 2. **PnP 算法量化对比（`results/s2_pnp_error_curves.png`）**：
-   - **`SOLVEPNP_IPPE`（配置项 `IPPE_SQUARE`，选用）**：利用 `solvePnPGeneric` 显式输出平面四点的**全部两个共面解析解**，通过联合代价 `reproj_err + 2.5*|wrap(yaw - prev_yaw)| + verticality_penalty` 与法线朝向相机校验（$\mathbf{n}_{\text{cam}}\cdot(-\mathbf{t}_{\text{cam}}) > 0$）消解共面镜像歧义。实测 2–10 m 静止距离误差均值 **3.26%**、横向角误差 **0.0123°**，0°~68° 斜视下 **0 次翻转**（68° 时 yaw 误差仅 **1.29°**）。
+   - **`SOLVEPNP_IPPE`（配置项 `IPPE_SQUARE`，选用）**：利用 `solvePnPGeneric` 显式输出平面四点的**全部两个共面解析解**，通过联合代价 `reproj_err + 2.5*|wrap(yaw - prev_yaw)| + verticality_penalty` 与法线朝向相机校验（ $n_{\text{cam}}\cdot(-t_{\text{cam}}) > 0$ ）消解共面镜像歧义。实测 2–10 m 静止距离误差均值 **3.26%**、横向角误差 **0.0123°**，0°–68° 斜视下 **0 次翻转**（68° 时 yaw 误差仅 **1.29°**）。
    - **`SOLVEPNP_SQPNP` / `SOLVEPNP_ITERATIVE`**：单解输出在噪声扰动与斜视条件下频繁跳入共面镜像分支，68° 斜视各发生 **32 次翻转**，yaw 误差发散至 **75.7°**。
 
 ---
@@ -148,14 +152,22 @@ python3 scripts/record_demo_video.py
 ### 4.3 S3 · 估计器：8 维底盘中心非线性 EKF
 
 1. **状态空间建模**：
-   $$\mathbf{x} = [x_c, y_c, z_c, v_{xc}, v_{yc}, v_{zc}, \psi, \omega_\psi]^T \in \mathbb{R}^8$$
+
+   ```math
+   \mathbf{x} = [x_c, y_c, z_c, v_{xc}, v_{yc}, v_{zc}, \psi, \omega_\psi]^T \in \mathbb{R}^8
+   ```
+
    将状态建在**机器人底盘中心**而非单块装甲板，通过非线性观测方程映射至当前可见装甲板：
-   $$h(\mathbf{x}) = \begin{bmatrix} x_c + r\cos\psi \\ y_c + r\sin\psi \\ z_c \\ \psi \end{bmatrix}, \quad \mathbf{H}(\mathbf{x}) = \frac{\partial h}{\partial \mathbf{x}}$$
-2. **多装甲板关联与防“拽偏”**：对候选观测与当前底盘 4 个装甲槽位（$\psi + k\frac{\pi}{2}, k\in\{0,1,2,3\}$）计算关联代价。发生切装甲（$k\neq 0$）时仅执行精确相位跳变 $\psi \leftarrow \text{wrap}(\psi + k\frac{\pi}{2})$，底盘中心与平动速度 $(v_{xc}, v_{yc})$ **完全连续不受 0.26 m 几何跳变拽偏**。
+
+   ```math
+   h(\mathbf{x}) = \begin{bmatrix} x_c + r\cos\psi \\ y_c + r\sin\psi \\ z_c \\ \psi \end{bmatrix}, \quad \mathbf{H}(\mathbf{x}) = \frac{\partial h}{\partial \mathbf{x}}
+   ```
+
+2. **多装甲板关联与防“拽偏”**：对候选观测与当前底盘 4 个装甲槽位（ $\psi + k\frac{\pi}{2},\ k\in\{0,1,2,3\}$ ）计算关联代价。发生切装甲（ $k\neq 0$ ）时仅执行精确相位跳变 $\psi \leftarrow \text{wrap}(\psi + k\frac{\pi}{2})$ ，底盘中心与平动速度 $(v_{xc}, v_{yc})$ **完全连续不受 0.26 m 几何跳变拽偏**。
 3. **Q/R 标定与自适应机动**：
-   - 过程噪声 $\mathbf{Q}(\Delta t)$ 采用连续白噪声加速度模型（CWNA）：$Q_{pp}=\frac{\Delta t^3}{3}q_a, Q_{pv}=\frac{\Delta t^2}{2}q_a, Q_{vv}=\Delta t\,q_a$。
+   - 过程噪声 $\mathbf{Q}(\Delta t)$ 采用连续白噪声加速度模型（CWNA）： $Q_{pp}=\frac{\Delta t^3}{3}q_a$ 、 $Q_{pv}=\frac{\Delta t^2}{2}q_a$ 、 $Q_{vv}=\Delta t\,q_a$ 。
    - 观测噪声 $\mathbf{R}$ 采用**单目射线各向异性协方差**：沿视线径向方差按 $r_{\text{base}} + k_d d^2$ 放大，垂直视线的横向/垂向方差按像素角分辨率 $(d\sigma_{\text{px}}/f_x)^2$ 缩紧。
-   - 结合新息归一化平方（NIS $= \mathbf{y}^T\mathbf{S}^{-1}\mathbf{y} > \chi^2_{4,0.99}=13.3$）在急停/变向时瞬时放大速度过程协方差，同时设置协方差下界防止长期跟踪后协方差坍缩。
+   - 结合新息归一化平方（ $\text{NIS} = \mathbf{y}^T\mathbf{S}^{-1}\mathbf{y} > \chi^2_{4,0.99}=13.3$ ）在急停/变向时瞬时放大速度过程协方差，同时设置协方差下界防止长期跟踪后协方差坍缩。
 4. **丢失与遮挡恢复**：超时 `25 ms`（实测 `20 ms ≤ 30 ms`）立即置 `valid=False` 触发 `distance=-1.0`；保留先验记忆 `0.65 s`，在 0.5 s 遮挡重现后放大位置/速度先验方差实现 **20 ms（≤ 50 ms）单帧重锁**（见 `results/s3_ekf_tracking_curves.png`）。
 
 ---
@@ -163,7 +175,7 @@ python3 scripts/record_demo_video.py
 ### 4.4 S4 · 规划器：双弹道对比、不动点提前量与开火决策
 
 1. **Daedalus 角度与发射约定对齐**：经查阅源码 `src/systems/gimbal_pid.rs` 与 `src/ros2/prelude.rs` 严格推导，`GimbalCmd` 中 `yaw = atan2(dy, dx)`（ROS `+Z` 逆时针为正，单位 deg）、`pitch = atan2(dz, hypot(dx, dy))`（水平为 0°，向上为正，单位 deg），`distance = -1.0` 撤除 PID 跟踪。
-2. **两种弹道解算对比（$v_0=25\text{ m/s}, g=9.81\text{ m/s}^2, \Delta z=0.15\text{ m}$）**：
+2. **两种弹道解算对比**（ $v_0=25\text{ m/s},\ g=9.81\text{ m/s}^2,\ \Delta z=0.15\text{ m}$ ）：
 
 | 距离 (m) | 近似公式仰角 (deg) | 解析/RK4 仰角 (deg) | 近似公式落点误差 (mm) | 解析/RK4 落点误差 (mm) |
 |---:|---:|---:|---:|---:|
@@ -172,8 +184,9 @@ python3 scripts/record_demo_video.py
 | 10.0 | 5.3405 | 5.3800 | 6.86 | **0.00** |
 | 15.0 | 7.2784 | 7.3900 | **28.80** | **0.00** |
 
-   在 ≤ 6 m 时两者差异 < 1.5 mm；在 10~15 m 远距或开启空气阻力（`enable_air_drag=true`）时，近似公式因忽略水平分速 $v_0\cos\theta < v_0$ 及气动减速产生显著落点偏低，故默认选用 **Method 2（无阻力解析精确解 / 有阻力 RK4 迭代打靶解）**。
-3. **不动点飞行时间提前量**：目标未来位置 $\mathbf{p}(t + t_{\text{tof}} + t_{\text{lat}})$ 与飞行时间 $t_{\text{tof}}(\mathbf{p})$ 耦合构成不动点方程 $t = g(t)$。由于目标速度远小于弹速（$|v_{\text{target}}|/v_0 \le 6/25 = 0.24 < 1$），映射 $g$ 为压缩映射，由 Banach 不动点定理保证 3~5 次迭代即可收敛至 `< 0.1 ms`。
+   在 ≤ 6 m 时两者差异 < 1.5 mm；在 10–15 m 远距或开启空气阻力（`enable_air_drag=true`）时，近似公式因忽略水平分速 $v_0\cos\theta < v_0$ 及气动减速产生显著落点偏低，故默认选用 **Method 2（无阻力解析精确解 / 有阻力 RK4 迭代打靶解）**。
+
+3. **不动点飞行时间提前量**：目标未来位置 $\mathbf{p}(t + t_{\text{tof}} + t_{\text{lat}})$ 与飞行时间 $t_{\text{tof}}(\mathbf{p})$ 耦合构成不动点方程 $t = g(t)$ 。由于目标速度远小于弹速（ $|v_{\text{target}}|/v_0 \le 6/25 = 0.24 < 1$ ），映射 $g$ 为压缩映射，由 Banach 不动点定理保证 3–5 次迭代即可收敛至 `< 0.1 ms`。
 4. **小陀螺选板与开火判据**：当 $|\omega_\psi| > 3.5\text{ rad/s}$ 时评估 4 块装甲在 $t + t_{\text{tof}}$ 时刻的法向朝向，自动提前切向正对炮口的下一块装甲；开火同时要求冷启动收敛（`frames >= 8`）、置信度达标、角误差小于目标几何张角约束、以及高速旋转时的正对窗口门控。
 5. **位置环 PID 的系统影响**：Daedalus 内部云台本身是 `kp=50, kd=0.1` 的闭环位置伺服，相当于一阶/二阶低通滤波器。若规划器再叠加较强 EMA 平滑会造成双重相位滞后，因此最终配置 `output_ema_alpha = 1.0` 消除额外滞后，由 EKF 负责状态平滑。
 
@@ -181,8 +194,8 @@ python3 scripts/record_demo_video.py
 
 ### 4.5 S5 · 能量机关（进阶加分）
 
-- 严格对齐 Daedalus 大符角速度方程 $\omega(t) = \text{sgn}\cdot[a\sin(\omega t + \phi) + (2.090 - a)]$（$a\in[0.780, 1.045], \omega\in[1.884, 2.000]$）与小符恒速 $\pi/3$。
-- **为什么用正弦曲线拟合而非纯 EKF**：能量机关做强周期性全局约束运动，普通局部线性 EKF 无法利用跨周期的全局谐波先验，在波峰/波谷转向点必然出现相位滞后；采用有界非线性最小二乘（`scipy.optimize.least_squares`）结合 **3 步中心差分降噪** 直接辨识 $(a, \omega, \phi)$，再用闭式解析积分 $\Delta\theta = \int_{t}^{t+\Delta t}\omega(\tau)d\tau$ 预测提前角，实测 **0.75 s** 即完成收敛，RMSE 降至 **0.0667 rad/s**，280 ms 提前角平均误差仅 **0.263°**（见 `results/s5_rune_convergence.png`）。
+- 严格对齐 Daedalus 大符角速度方程 $\omega(t) = \text{sgn}\cdot[a\sin(\omega t + \phi) + (2.090 - a)]$ （ $a\in[0.780, 1.045],\ \omega\in[1.884, 2.000]$ ）与小符恒速 $\pi/3$ 。
+- **为什么用正弦曲线拟合而非纯 EKF**：能量机关做强周期性全局约束运动，普通局部线性 EKF 无法利用跨周期的全局谐波先验，在波峰/波谷转向点必然出现相位滞后；采用有界非线性最小二乘（`scipy.optimize.least_squares`）结合 **3 步中心差分降噪** 直接辨识 $(a, \omega, \phi)$ ，再用闭式解析积分 $\Delta\theta = \int_{t}^{t+\Delta t}\omega(\tau)d\tau$ 预测提前角，实测 **0.75 s** 即完成收敛，RMSE 降至 **0.0667 rad/s**，280 ms 提前角平均误差仅 **0.263°**（见 `results/s5_rune_convergence.png`）。
 
 ---
 
@@ -206,7 +219,7 @@ python3 scripts/record_demo_video.py
 ### 命中率偏低时的分层排查 SOP
 1. **查 S1（识别层）**：检查 `results/debug/*.png` 4 宫格与角点重投影——确认是否漏检、跨车误配或角点漂移 > 2 px。
 2. **查 S2（观测层）**：用静止场景对拍 `/tf` 中 `armor_<id>` 真值与 `reproj_error_px`，验证 TF 链路旋转方向、内外参 `K` 与装甲尺寸配置无符号反转。
-3. **查 S3（估计层）**：绘制 `Est vs GT` 曲线与 `NIS` 均值（4 自由度理想均值在 2~6 区间）；若 `NIS << 1` 说明 `R` 偏大导致速度滞后，若估计抖动发散说明 `Q` 偏大或发生切装甲拽偏。
+3. **查 S3（估计层）**：绘制 `Est vs GT` 曲线与 `NIS` 均值（4 自由度理想均值在 2–6 区间）；若 `NIS << 1` 说明 `R` 偏大导致速度滞后，若估计抖动发散说明 `Q` 偏大或发生切装甲拽偏。
 4. **查 S4（规划层）**：在静止目标下单独验证弹道落点（排除速度估计干扰），再对匀速目标扫 `system_latency_s` 验证提前量相位，最后检查 `fire_advice` 门限是否过松。
 
 ---
@@ -219,8 +232,23 @@ python3 scripts/record_demo_video.py
 - **S3 思考题**：冷启动前 0.3 s 速度估计未收敛，规划器通过 `frames_tracked >= min_converged_frames` 禁止冷启动期盲目开火；目标丢失后继续开环外推的误差方差按 $\sigma_p^2(t) \approx \sigma_0^2 + \frac{1}{3}q_a t^3$ 立方增长，通常超过 `0.15~0.25 s` 后外推反而可能指向错误方向，故我们在 25 ms 即停止输出控制（`distance=-1.0`）仅保留后台记忆。
 - **第 6 节理论思考题**：
   1. **加速度无显式测量如何得到**：可通过增广状态建立恒加速度（CA）或 Singer 模型 $\mathbf{x}=[p,v,a]^T$，利用位置/速度观测的二阶时序差分与运动学耦合由卡尔曼增益间接推断；或通过多模型交互（IMM）融合 CV/CA/CT 模型。
-  2. **高斯条件推断推导不可观测状态**：设联合先验 $\begin{bmatrix}\mathbf{x}_u \\ \mathbf{z}\end{bmatrix} \sim \mathcal{N}\!\left(\begin{bmatrix}\hat{\mathbf{x}}_u \\ \hat{\mathbf{z}}\end{bmatrix}, \begin{bmatrix}\Sigma_{uu} & \Sigma_{uz} \\ \Sigma_{zu} & \Sigma_{zz}\end{bmatrix}\right)$，给定观测 $\mathbf{z}$ 后不可观状态 $\mathbf{x}_u$ 的后验条件分布为：
-     $$\mu_{u|z} = \hat{\mathbf{x}}_u + \Sigma_{uz}\Sigma_{zz}^{-1}(\mathbf{z}-\hat{\mathbf{z}}), \qquad \Sigma_{u|z} = \Sigma_{uu} - \Sigma_{uz}\Sigma_{zz}^{-1}\Sigma_{zu}$$
+  2. **高斯条件推断推导不可观测状态**：设联合先验满足高斯分布：
+
+     ```math
+     \begin{bmatrix} \mathbf{x}_u \\ \mathbf{z} \end{bmatrix}
+     \sim \mathcal{N}\!\left(
+       \begin{bmatrix} \hat{\mathbf{x}}_u \\ \hat{\mathbf{z}} \end{bmatrix},
+       \begin{bmatrix} \Sigma_{uu} & \Sigma_{uz} \\ \Sigma_{zu} & \Sigma_{zz} \end{bmatrix}
+     \right)
+     ```
+
+     给定观测 $\mathbf{z}$ 后，不可观测状态 $\mathbf{x}_u$ 的后验条件分布为：
+
+     ```math
+     \mu_{u \mid z} = \hat{\mathbf{x}}_u + \Sigma_{uz}\Sigma_{zz}^{-1}(\mathbf{z} - \hat{\mathbf{z}}), \qquad
+     \Sigma_{u \mid z} = \Sigma_{uu} - \Sigma_{uz}\Sigma_{zz}^{-1}\Sigma_{zu}
+     ```
+
      其本质是利用运动学预测步建立起的“位置-速度互协方差 $\Sigma_{uz}$”，将位置残差按最优权重投影到未直接观测的速度分量上。
-  3. **协方差持续减小（滤波饱和/坍缩）的影响与对策**：长期无大机动观测会使 $\mathbf{P}\to 0$、卡尔曼增益 $\mathbf{K}\to 0$，滤波器过度相信旧模型而拒绝新观测，目标一旦机动即严重脱靶。对策：添加合理的过程噪声 $\mathbf{Q}$、设置协方差对角下界（本代码已实现）、采用渐消记忆因子 $\mathbf{P}_{k|k-1}=\alpha \mathbf{F}\mathbf{P}\mathbf{F}^T+\mathbf{Q}\ (\alpha>1)$ 或基于 NIS 的自适应 $\mathbf{Q}$ 放大。
-  4. **云台最大加速度缩小 10 倍如何保证命中率与击打时间**：引入**云台动力学前馈与执行延迟建模**（用梯形/S 型时间最优轨迹预测云台到达目标角所需时间 $t_{\text{gimbal}}$ 并纳入不动点总提前时间 $t_{\text{lead}} = t_{\text{tof}} + t_{\text{gimbal}} + t_{\text{sys}}$）；对于高速小陀螺不再追着每块装甲剧烈往复加速，而是改为**“守株待兔”策略**（云台低加速度平稳指向底盘中心/最佳出板窗口角，等装甲旋转进入命中窗时集中点射）。
+  3. **协方差持续减小（滤波饱和/坍缩）的影响与对策**：长期无大机动观测会使 $\mathbf{P}\to 0$ 、卡尔曼增益 $\mathbf{K}\to 0$ ，滤波器过度相信旧模型而拒绝新观测，目标一旦机动即严重脱靶。对策：添加合理的过程噪声 $\mathbf{Q}$ 、设置协方差对角下界（本代码已实现）、采用渐消记忆因子 $\mathbf{P}_{k\mid k-1}=\alpha \mathbf{F}\mathbf{P}\mathbf{F}^T+\mathbf{Q}$ （ $\alpha > 1$ ）或基于 NIS 的自适应 $\mathbf{Q}$ 放大。
+  4. **云台最大加速度缩小 10 倍如何保证命中率与击打时间**：引入**云台动力学前馈与执行延迟建模**（用梯形/S 型时间最优轨迹预测云台到达目标角所需时间 $t_{\text{gimbal}}$ 并纳入不动点总提前时间 $t_{\text{lead}} = t_{\text{tof}} + t_{\text{gimbal}} + t_{\text{sys}}$ ）；对于高速小陀螺不再追着每块装甲剧烈往复加速，而是改为 **“守株待兔”策略**（云台低加速度平稳指向底盘中心/最佳出板窗口角，等装甲旋转进入命中窗时集中点射）。
