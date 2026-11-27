@@ -1,0 +1,54 @@
+{
+  "video_path": "/home/ros/rm_vision_ws/src/rm_vision_autoaim/results/demo_scenarios_A_to_E.mp4",
+  "codec": "avc1",
+  "resolution": "1280x720",
+  "fps": 30.0,
+  "frames": 1077,
+  "duration_s": 35.9,
+  "size_mb": 7.23,
+  "verified_readable": true,
+  "live_s1_ms_mean": 1.98,
+  "live_e2e_ms_mean": 2.97,
+  "scene_stats": [
+    {
+      "name": "A: Static (3m / 6m / 10m)",
+      "shots": 29,
+      "hits": 27,
+      "note": "Gravity drop 3-10m"
+    },
+    {
+      "name": "B: 2.0 m/s Lateral Translation",
+      "shots": 35,
+      "hits": 24,
+      "note": "ToF lead ~200 ms"
+    },
+    {
+      "name": "C: Spin (5.2 rad/s) + Trans",
+      "shots": 26,
+      "hits": 9,
+      "note": "4-armor phase switch"
+    },
+    {
+      "name": "D: 0.5 s Full Occlusion",
+      "shots": 27,
+      "hits": 9,
+      "note": "Lost=True, Reacq=True"
+    },
+    {
+      "name": "E: 62 deg Oblique Angle",
+      "shots": 34,
+      "hits": 19,
+      "note": "0 orientation flips"
+    },
+    {
+      "name": "S5 Large Power Rune (Bonus)",
+      "shots": 7,
+      "hits": 7,
+      "note": "Conv 0.83s"
+    }
+  ],
+  "total_shots": 158,
+  "total_hits": 95,
+  "overall_hit_rate_pct": 60.1,
+  "render_wall_time_s": 74.48
+}

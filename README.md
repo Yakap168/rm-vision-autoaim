@@ -56,9 +56,10 @@ rm_vision_autoaim/
 │   ├── record_scenarios.sh          # S0 ros2 bag 多场景录制脚本
 │   ├── replay_and_eval.sh           # 一键回放 bag 并生成指标 JSON
 │   ├── run_benchmark_suite.py       # S1~S5 全量自动化评测、模型训练与曲线生成脚本
+│   ├── record_demo_video.py         # 一键录制 S0~S5 全场景闭环演示视频 (MP4 + 抽帧质检)
 │   └── ros2_e2e_verify.py           # ROS 2 DDS 端到端集成与 bag 录制验证脚本
 ├── models/armor_cnn_kp.npz          # 路线B训练完成的轻量关键点网络权重
-├── results/                         # 指标 JSON、调试可视化图与 S2/S3/S4/S5 诊断曲线
+├── results/                         # 指标 JSON、演示录屏 (demo_scenarios_A_to_E.mp4)、调试图与诊断曲线
 └── test/test_pipeline.py            # 单元测试集（全部通过）
 ```
 
@@ -98,7 +99,15 @@ ros2 launch rm_vision_autoaim s0_tools.launch.py gimbal_mode:=sweep
 
 # 方式 5: 一键复现全套 S1~S5 基准测试与诊断图表
 python3 scripts/run_benchmark_suite.py
+
+# 方式 6: 一键重录完整考核场景 A–E + S5 能量机关演示视频 (1280x720 @ 30 FPS H.264)
+python3 scripts/record_demo_video.py
 ```
+
+### 3.3 完整考核演示视频（已录制并抽帧验证）
+- 录屏文件：[`results/demo_scenarios_A_to_E.mp4`](results/demo_scenarios_A_to_E.mp4)（`1280×720 @ 30 FPS`, H.264 `avc1`, `35.9 s`, `7.23 MB`，配套统计见 [`results/demo_video_report.json`](results/demo_video_report.json)）
+- 覆盖场景：固定考核 **A（3/6/10 m 静止）→ B（2.0 m/s 平移）→ C（5.2 rad/s 自转+平移）→ D（0.5 s 遮挡触发 `distance=-1.0` 与 20 ms 重捕）→ E（62° 大斜视零翻转）→ S5（大能量机关 0.83 s 在线正弦收敛）**，全程以 `1440×1080` 实时图像闭环驱动 S1→S2→S3→S4 与 120 Hz Daedalus 云台/弹道物理（实测总命中率 `95/158 = 60.1%`，活体端到端 `2.97 ms / 帧`）。
+- 关键抽帧截图：`results/debug/demo_frame_{A_static,B_translate,C_spin,D_occlusion_occluded,D_occlusion,E_oblique,S5_rune,summary}.png`。
 
 ---
 
