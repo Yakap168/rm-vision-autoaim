@@ -10,4 +10,5 @@ __pycache__/
 *.mcap
 *.avi
 *.mp4
+!results/demo_scenarios_A_to_E.mp4
 .DS_Store
