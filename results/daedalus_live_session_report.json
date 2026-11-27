@@ -1,0 +1,79 @@
+{
+  "video_path": "/home/ros/rm_vision_ws/src/rm_vision_autoaim/results/daedalus_live_demo_A_to_E.mp4",
+  "codec": "avc1",
+  "resolution": "1280x720",
+  "fps": 12.0,
+  "frames": 142,
+  "duration_s": 11.83,
+  "size_mb": 0.59,
+  "verified_readable": true,
+  "scene_counters": {
+    "A_static": {
+      "frames": 11,
+      "valid_cmds": 11,
+      "fire_cmds": 0,
+      "lost_cmds": 0
+    },
+    "B_translate": {
+      "frames": 10,
+      "valid_cmds": 9,
+      "fire_cmds": 0,
+      "lost_cmds": 1
+    },
+    "C_spin": {
+      "frames": 12,
+      "valid_cmds": 10,
+      "fire_cmds": 0,
+      "lost_cmds": 2
+    },
+    "D_occlusion": {
+      "frames": 18,
+      "valid_cmds": 5,
+      "fire_cmds": 0,
+      "lost_cmds": 13
+    },
+    "E_oblique": {
+      "frames": 20,
+      "valid_cmds": 0,
+      "fire_cmds": 0,
+      "lost_cmds": 20
+    }
+  },
+  "s0_real_daedalus_bags": [
+    {
+      "scene": "scene_A_static",
+      "path": "/home/ros/rm_vision_ws/bags/daedalus_s0/scene_A_static",
+      "duration": "Duration:          25.910311040s",
+      "messages": "Messages:          84",
+      "size": "Bag size:          124.9 MiB"
+    },
+    {
+      "scene": "scene_B_translate",
+      "path": "/home/ros/rm_vision_ws/bags/daedalus_s0/scene_B_translate",
+      "duration": "Duration:          23.911224412s",
+      "messages": "Messages:          80",
+      "size": "Bag size:          120.4 MiB"
+    },
+    {
+      "scene": "scene_C_spin_translate",
+      "path": "/home/ros/rm_vision_ws/bags/daedalus_s0/scene_C_spin_translate",
+      "duration": "Duration:          24.557213578s",
+      "messages": "Messages:          78",
+      "size": "Bag size:          116.0 MiB"
+    },
+    {
+      "scene": "scene_D_occlusion",
+      "path": "/home/ros/rm_vision_ws/bags/daedalus_s0/scene_D_occlusion",
+      "duration": "Duration:          24.406584482s",
+      "messages": "Messages:          135",
+      "size": "Bag size:          200.7 MiB"
+    },
+    {
+      "scene": "scene_E_oblique",
+      "path": "/home/ros/rm_vision_ws/bags/daedalus_s0/scene_E_oblique",
+      "duration": "Duration:          24.800239582s",
+      "messages": "Messages:          146",
+      "size": "Bag size:          218.5 MiB"
+    }
+  ]
+}

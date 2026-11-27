@@ -16,6 +16,7 @@ def generate_launch_description():
         DeclareLaunchArgument('params_file', default_value=default_cfg),
         DeclareLaunchArgument('target_color', default_value='blue'),
         DeclareLaunchArgument('detector_backend', default_value='traditional'),
+        DeclareLaunchArgument('metrics_json_path', default_value='results/daedalus_live_metrics.json'),
         Node(
             package='rm_vision_autoaim',
             executable='autoaim_node',
@@ -26,6 +27,7 @@ def generate_launch_description():
                 {
                     'target_color': LaunchConfiguration('target_color'),
                     'detector_backend': LaunchConfiguration('detector_backend'),
+                    'metrics_json_path': LaunchConfiguration('metrics_json_path'),
                 },
             ],
         ),

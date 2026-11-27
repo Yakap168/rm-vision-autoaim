@@ -239,5 +239,120 @@ class SinusoidalRunePredictor:
         return sgn * delta
 
 
-def main():
-    print('S5 PowerRune module ready. Import SinusoidalRunePredictor & PowerRuneDetector or launch via autoaim_node.')
+def main(args=None):
+    """Real ROS 2 PowerRuneNode: subscribes to /image_raw, /camera_info, /tf and publishes /rm_gimbal/cmd."""
+    import rclpy
+    from rclpy.node import Node
+    from rclpy.qos import qos_profile_sensor_data
+    from sensor_msgs.msg import CameraInfo, Image
+    from tf2_msgs.msg import TFMessage
+    from rm_interfaces.msg import GimbalCmd
+
+    from rm_vision_autoaim.common.geometry import gimbal_rot_to_yaw_pitch_deg, vector_to_yaw_pitch_deg, wrap_angle_deg
+    from rm_vision_autoaim.s2_observer.pnp_observer import TimeSyncedTFBuffer
+    from rm_vision_autoaim.s4_planner.ballistics_planner import BallisticsPlanner
+
+    class PowerRuneNode(Node):
+        def __init__(self):
+            super().__init__('power_rune_node')
+            self.declare_parameter('target_color', 'blue')
+            self.declare_parameter('rune_distance_m', 7.0)
+            self.declare_parameter('rune_radius_m', 0.70)
+            self.declare_parameter('bullet_speed_mps', 25.0)
+            self.declare_parameter('system_latency_s', 0.030)
+
+            self.target_color = str(self.get_parameter('target_color').value)
+            self.rune_distance_m = float(self.get_parameter('rune_distance_m').value)
+            self.rune_radius_m = float(self.get_parameter('rune_radius_m').value)
+            self.system_latency_s = float(self.get_parameter('system_latency_s').value)
+
+            self.detector = PowerRuneDetector(target_color=self.target_color)
+            self.predictor = SinusoidalRunePredictor()
+            self.planner = BallisticsPlanner({'bullet_speed_mps': float(self.get_parameter('bullet_speed_mps').value)})
+            self.tf_buf = TimeSyncedTFBuffer(max_history=400)
+            self._K: Optional[np.ndarray] = None
+
+            self._cmd_pub = self.create_publisher(GimbalCmd, '/rm_gimbal/cmd', qos_profile_sensor_data)
+            self._dbg_pub = self.create_publisher(Image, '/power_rune/debug_image', 5)
+            self.create_subscription(CameraInfo, '/camera_info', self._on_ci, 10)
+            self.create_subscription(TFMessage, '/tf', self._on_tf, 100)
+            self.create_subscription(Image, '/image_raw', self._on_img, 10)
+            self.get_logger().info(f'PowerRuneNode started | target_color={self.target_color}')
+
+        def _on_ci(self, msg: CameraInfo):
+            self._K = np.array(msg.k, dtype=np.float64).reshape(3, 3)
+
+        def _on_tf(self, msg: TFMessage):
+            for tf in msg.transforms:
+                s = tf.header.stamp.sec + tf.header.stamp.nanosec * 1e-9
+                tr, q = tf.transform.translation, tf.transform.rotation
+                self.tf_buf.add_transform(
+                    tf.header.frame_id, tf.child_frame_id, s,
+                    (tr.x, tr.y, tr.z), (q.x, q.y, q.z, q.w),
+                )
+
+        def _on_img(self, msg: Image):
+            if self._K is None:
+                return
+            stamp_s = msg.header.stamp.sec + msg.header.stamp.nanosec * 1e-9
+            arr = np.frombuffer(msg.data, dtype=np.uint8).reshape(msg.height, msg.width, 3)
+            bgr = cv2.cvtColor(arr, cv2.COLOR_RGB2BGR) if msg.encoding.lower() == 'rgb8' else arr
+
+            obs = self.detector.detect(bgr, stamp_s)
+            cmd = GimbalCmd()
+            cmd.header.stamp = msg.header.stamp
+            cmd.header.frame_id = 'odom'
+            cmd.distance = -1.0
+            cmd.fire_advice = False
+
+            if obs is None:
+                self._cmd_pub.publish(cmd)
+                return
+
+            fit = self.predictor.add_observation(stamp_s, obs.angle_rad)
+            T_odom_cam = self.tf_buf.lookup_chain(
+                ['odom', 'gimbal_link', 'camera_link', 'camera_optical_frame'], stamp_s, max_extrap_s=0.06
+            )
+            T_odom_gimbal = self.tf_buf.lookup_edge('odom', 'gimbal_link', stamp_s, max_extrap_s=0.06)
+            if T_odom_cam is None or T_odom_gimbal is None:
+                self._cmd_pub.publish(cmd)
+                return
+
+            # Predict lead pixel along circular blade orbit centered at R-logo
+            r_px = float(np.linalg.norm(obs.target_center_px - obs.r_center_px))
+            tof_s = self.rune_distance_m / max(self.planner.v0, 1.0)
+            delta_ang = self.predictor.predict_delta_angle(stamp_s, tof_s + self.system_latency_s) if fit else 0.0
+            pred_ang = obs.angle_rad + delta_ang
+            u_pred = float(obs.r_center_px[0] + r_px * math.cos(pred_ang))
+            v_pred = float(obs.r_center_px[1] - r_px * math.sin(pred_ang))
+
+            # Back-project predicted pixel to 3D ray in odom frame at nominal rune plane depth
+            fx, fy, cx, cy = self._K[0, 0], self._K[1, 1], self._K[0, 2], self._K[1, 2]
+            ray_cam = np.array([(u_pred - cx) / fx, (v_pred - cy) / fy, 1.0], dtype=np.float64)
+            ray_cam /= max(np.linalg.norm(ray_cam), 1e-6)
+            p_cam = ray_cam * self.rune_distance_m
+            p_odom = T_odom_cam[:3, :3] @ p_cam + T_odom_cam[:3, 3]
+
+            horiz = math.hypot(float(p_odom[0]), float(p_odom[1]))
+            pitch_rad, _ = self.planner.solve_iterative_rk4(horiz, float(p_odom[2]))
+            yaw_deg, _ = vector_to_yaw_pitch_deg(p_odom)
+            pitch_deg = math.degrees(pitch_rad)
+            cur_yaw, cur_pitch = gimbal_rot_to_yaw_pitch_deg(T_odom_gimbal[:3, :3])
+
+            cmd.yaw = float(yaw_deg)
+            cmd.pitch = float(pitch_deg)
+            cmd.yaw_diff = float(wrap_angle_deg(yaw_deg - cur_yaw))
+            cmd.pitch_diff = float(pitch_deg - cur_pitch)
+            cmd.distance = float(np.linalg.norm(p_odom))
+            cmd.fire_advice = bool(fit is not None and fit.converged and abs(cmd.yaw_diff) < 1.5 and abs(cmd.pitch_diff) < 1.5)
+            self._cmd_pub.publish(cmd)
+
+    rclpy.init(args=args)
+    node = PowerRuneNode()
+    try:
+        rclpy.spin(node)
+    except KeyboardInterrupt:
+        pass
+    finally:
+        node.destroy_node()
+        rclpy.shutdown()

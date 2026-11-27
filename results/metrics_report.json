@@ -1,6 +1,6 @@
 {
   "project": "RM 26-Autumn Vision Assessment (rm_vision_autoaim)",
-  "timestamp": "2026-11-27 22:27:58",
+  "timestamp": "2026-11-28 00:31:16",
   "camera_intrinsics_daedalus": {
     "width": 1440,
     "height": 1080,
@@ -11,9 +11,9 @@
   },
   "headline_kpis": {
     "I1_s1_route_a_accuracy_standard": 1.0,
-    "I1_s1_route_b_mAP_0_5": 0.98,
-    "I2_s1_route_a_cpu_ms_1440x1080": 1.7,
-    "I2_s1_route_b_cpu_ms_1440x1080": 1.28,
+    "I1_s1_route_b_mAP_0_5": 0.935,
+    "I2_s1_route_a_cpu_ms_1440x1080": 1.26,
+    "I2_s1_route_b_cpu_ms_1440x1080": 1.23,
     "I3_s2_static_dist_err_pct": 3.26,
     "I3_s2_static_lat_angle_err_deg": 0.0123,
     "I4_s2_oblique_68deg_flips_ippe": 0,
@@ -22,9 +22,9 @@
     "I6_s3_lost_trigger_ms": 20.0,
     "I6_s3_reacquire_ms": 20.0,
     "I7_s4_first_shot_hit_rate_pct": 47.6,
-    "I8_s4_continuous_hit_rate_pct": 65.7,
-    "e2e_pipeline_time_ms": 2.7,
-    "e2e_theoretical_fps": 370.8,
+    "I8_s4_continuous_hit_rate_pct": 67.6,
+    "e2e_pipeline_time_ms": 2.11,
+    "e2e_theoretical_fps": 474.8,
     "S5_rune_hit_rate_pct": 100.0
   },
   "S1_detector": {
@@ -33,10 +33,10 @@
       "precision_all": 1.0,
       "recall_all": 0.8333,
       "accuracy_standard_scenes": 1.0,
-      "mAP_0_5": 0.875,
+      "mAP_0_5": 0.8333,
       "corner_err_px_mean": 1.05,
-      "cpu_time_ms_mean": 1.7,
-      "cpu_time_ms_p95": 3.54,
+      "cpu_time_ms_mean": 1.26,
+      "cpu_time_ms_p95": 1.81,
       "breakdown": {
         "normal": {
           "recall": 1.0,
@@ -65,10 +65,10 @@
       "precision_all": 0.9653,
       "recall_all": 0.9653,
       "accuracy_standard_scenes": 0.92,
-      "mAP_0_5": 0.98,
+      "mAP_0_5": 0.935,
       "corner_err_px_mean": 2.66,
-      "cpu_time_ms_mean": 1.28,
-      "cpu_time_ms_p95": 1.56,
+      "cpu_time_ms_mean": 1.23,
+      "cpu_time_ms_p95": 1.74,
       "breakdown": {
         "normal": {
           "recall": 1.0,
@@ -286,9 +286,9 @@
       {
         "scenario": "A_static_6m",
         "trials": 3,
-        "shots": 129,
-        "hits": 123,
-        "continuous_hit_rate_pct": 95.3,
+        "shots": 123,
+        "hits": 117,
+        "continuous_hit_rate_pct": 95.1,
         "first_shot_hits": 3,
         "first_shots": 3,
         "first_shot_hit_rate_pct": 100.0
@@ -296,9 +296,9 @@
       {
         "scenario": "A_static_10m",
         "trials": 3,
-        "shots": 104,
-        "hits": 56,
-        "continuous_hit_rate_pct": 53.8,
+        "shots": 99,
+        "hits": 65,
+        "continuous_hit_rate_pct": 65.7,
         "first_shot_hits": 2,
         "first_shots": 3,
         "first_shot_hit_rate_pct": 66.7
@@ -306,9 +306,9 @@
       {
         "scenario": "B_translate",
         "trials": 3,
-        "shots": 89,
-        "hits": 53,
-        "continuous_hit_rate_pct": 59.6,
+        "shots": 86,
+        "hits": 51,
+        "continuous_hit_rate_pct": 59.3,
         "first_shot_hits": 0,
         "first_shots": 3,
         "first_shot_hit_rate_pct": 0.0
@@ -316,9 +316,9 @@
       {
         "scenario": "C_spin_trans",
         "trials": 3,
-        "shots": 88,
-        "hits": 27,
-        "continuous_hit_rate_pct": 30.7,
+        "shots": 87,
+        "hits": 33,
+        "continuous_hit_rate_pct": 37.9,
         "first_shot_hits": 2,
         "first_shots": 3,
         "first_shot_hit_rate_pct": 66.7
@@ -326,9 +326,9 @@
       {
         "scenario": "D_occlusion",
         "trials": 3,
-        "shots": 110,
+        "shots": 109,
         "hits": 46,
-        "continuous_hit_rate_pct": 41.8,
+        "continuous_hit_rate_pct": 42.2,
         "first_shot_hits": 0,
         "first_shots": 3,
         "first_shot_hit_rate_pct": 0.0
@@ -337,18 +337,18 @@
         "scenario": "E_oblique_62d",
         "trials": 3,
         "shots": 111,
-        "hits": 68,
-        "continuous_hit_rate_pct": 61.3,
+        "hits": 65,
+        "continuous_hit_rate_pct": 58.6,
         "first_shot_hits": 0,
         "first_shots": 3,
         "first_shot_hit_rate_pct": 0.0
       }
     ],
     "overall_first_shot_hit_rate_pct": 47.6,
-    "overall_continuous_hit_rate_pct": 65.7,
-    "total_shots": 760,
-    "total_hits": 499,
-    "observer_to_planner_ms_mean": 0.997
+    "overall_continuous_hit_rate_pct": 67.6,
+    "total_shots": 744,
+    "total_hits": 503,
+    "observer_to_planner_ms_mean": 0.846
   },
   "S5_power_rune": {
     "mode_detected": "large",

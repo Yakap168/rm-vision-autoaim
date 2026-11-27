@@ -332,15 +332,21 @@ def run_s1_benchmark(results_dir: str, models_dir: str) -> Dict:
         times_ms = []
         corner_errs = []
         by_type = {}
+        # Collect (confidence, is_tp) across all frames for exact VOC/COCO PR-curve AP@0.5
+        pr_records: List[Tuple[float, int]] = []
+        total_gts_all = 0
         for ctype, frame, gts in test_cases:
             t0 = time.perf_counter()
             preds, _ = det.detect(frame, need_debug=False)
             dt_ms = (time.perf_counter() - t0) * 1000.0
             times_ms.append(dt_ms)
+            total_gts_all += len(gts)
 
+            # Sort per-frame predictions descending by confidence for standard greedy IoU matching
+            preds_sorted = sorted(preds, key=lambda p: float(p.score), reverse=True)
             matched_gt = set()
             loc_tp = loc_fp = 0
-            for pr in preds:
+            for pr in preds_sorted:
                 best_iou, best_idx = 0.0, -1
                 for gi, gt in enumerate(gts):
                     if gi in matched_gt:
@@ -351,10 +357,12 @@ def run_s1_benchmark(results_dir: str, models_dir: str) -> Dict:
                 if best_iou >= 0.50 and best_idx >= 0:
                     loc_tp += 1
                     matched_gt.add(best_idx)
+                    pr_records.append((float(pr.score), 1))
                     err = float(np.mean(np.linalg.norm(pr.corners - gts[best_idx]['corners'], axis=1)))
                     corner_errs.append(err)
                 else:
                     loc_fp += 1
+                    pr_records.append((float(pr.score), 0))
             loc_fn = len(gts) - len(matched_gt)
             tp += loc_tp
             fp += loc_fp
@@ -371,10 +379,24 @@ def run_s1_benchmark(results_dir: str, models_dir: str) -> Dict:
         prec = tp / max(tp + fp, 1)
         rec = tp / max(tp + fn, 1)
         acc_std = tp_no_occ / max(tp_no_occ + fp_no_occ + fn_no_occ, 1)
-        # Approximate AP@0.5 (all detections sorted, here precision*recall proxy on fixed thresh)
-        map50 = 0.5 * (prec + rec) * (tp / max(tp + fn, 1)) if (tp + fp) else 0.0
-        # For cleaner precision-recall integral, use F1-weighted AP50 estimate bounded by prec*rec
-        ap50 = min(1.0, prec * rec + 0.05 * rec) if rec > 0 else 0.0
+
+        # True confidence-sorted Precision-Recall curve integration (all-point VOC/COCO AP@0.5)
+        if pr_records and total_gts_all > 0:
+            pr_records.sort(key=lambda x: x[0], reverse=True)
+            tp_arr = np.array([r[1] for r in pr_records], dtype=np.float64)
+            fp_arr = 1.0 - tp_arr
+            cum_tp = np.cumsum(tp_arr)
+            cum_fp = np.cumsum(fp_arr)
+            rec_curve = cum_tp / float(total_gts_all)
+            prec_curve = cum_tp / np.maximum(cum_tp + cum_fp, 1e-9)
+            mrec = np.concatenate(([0.0], rec_curve, [1.0]))
+            mpre = np.concatenate(([0.0], prec_curve, [0.0]))
+            for i in range(len(mpre) - 2, -1, -1):
+                mpre[i] = max(mpre[i], mpre[i + 1])
+            change_idx = np.where(mrec[1:] != mrec[:-1])[0]
+            ap50 = float(np.sum((mrec[change_idx + 1] - mrec[change_idx]) * mpre[change_idx + 1]))
+        else:
+            ap50 = 0.0
         return {
             'name': name,
             'precision_all': round(prec, 4),

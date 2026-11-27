@@ -1,0 +1,16 @@
+{
+  "backend": "traditional",
+  "pnp_method": "IPPE_SQUARE",
+  "ballistic_method": "iterative_rk4",
+  "total_frames": 141,
+  "detected_frames": 45,
+  "avg_fps": 1.72,
+  "detect_time_ms_mean": 2.251,
+  "detect_time_ms_p95": 3.793,
+  "e2e_time_ms_mean": 4.556,
+  "reproj_error_px_mean": 0.754,
+  "gt_pnp_pos_error_m_mean": 0.1569,
+  "gt_ekf_pos_error_m_mean": 0.1362,
+  "lost_events": 5,
+  "fire_commands": 0
+}

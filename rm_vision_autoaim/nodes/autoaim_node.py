@@ -122,6 +122,7 @@ class AutoAimNode(Node):
         self._gt_armors_map: Dict[str, np.ndarray] = {}
         self._last_odom_in_map: Optional[np.ndarray] = None
         self._last_odom_t: Optional[float] = None
+        self._last_img_stamp_s: Optional[float] = None
         self._own_vel_odom = np.zeros(3, dtype=np.float64)
 
         # Runtime telemetry & metrics
@@ -135,6 +136,7 @@ class AutoAimNode(Node):
         self._e2e_ms_list: List[float] = []
         self._reproj_list: List[float] = []
         self._gt_pos_err_list: List[float] = []
+        self._gt_ekf_err_list: List[float] = []
         self._saved_debug_frames = 0
 
         self._cmd_pub = self.create_publisher(GimbalCmd, '/rm_gimbal/cmd', qos_profile_sensor_data)
@@ -156,20 +158,20 @@ class AutoAimNode(Node):
             'detector_backend': 'traditional',
             'enable_debug_viz': True,
             'debug_output_dir': 'results/debug',
-            'metrics_json_path': 'results/metrics_report.json',
+            'metrics_json_path': 'results/daedalus_live_metrics.json',
             'enable_gt_eval': True,
             'control_rate_hz': 60.0,
             'detector.coarse_scale': 0.5,
             'detector.adaptive_thresh_k': 2.2,
             'detector.min_diff_thresh': 55,
             'detector.min_brightness': 110,
-            'detector.light_min_area': 12.0,
-            'detector.light_min_aspect': 1.5,
-            'detector.light_max_aspect': 16.0,
-            'detector.light_max_tilt_deg': 38.0,
+            'detector.light_min_area': 3.5,
+            'detector.light_min_aspect': 1.4,
+            'detector.light_max_aspect': 28.0,
+            'detector.light_max_tilt_deg': 42.0,
             'detector.pair_max_angle_diff_deg': 16.0,
             'detector.pair_min_len_ratio': 0.45,
-            'detector.pair_min_center_y_ratio': 0.65,
+            'detector.pair_min_center_y_ratio': 0.90,
             'detector.pair_min_width_ratio': 0.52,
             'detector.pair_max_width_ratio': 5.2,
             'detector.large_armor_ratio_thresh': 3.15,
@@ -265,12 +267,12 @@ class AutoAimNode(Node):
         # S2: Time-synced TF lookup: odom -> gimbal_link -> camera_link -> camera_optical_frame
         T_odom_cam = self.tf_buf.lookup_chain(
             ['odom', 'gimbal_link', 'camera_link', 'camera_optical_frame'],
-            stamp_s, max_extrap_s=0.06,
+            stamp_s, max_extrap_s=0.35,
         )
-        T_odom_gimbal = self.tf_buf.lookup_edge('odom', 'gimbal_link', stamp_s, max_extrap_s=0.06)
+        T_odom_gimbal = self.tf_buf.lookup_edge('odom', 'gimbal_link', stamp_s, max_extrap_s=0.35)
         T_odom_muzzle = self.tf_buf.lookup_chain(
             ['odom', 'gimbal_link', 'muzzle', 'muzzle_link'],
-            stamp_s, max_extrap_s=0.06,
+            stamp_s, max_extrap_s=0.35,
         )
 
         if T_odom_cam is None or T_odom_gimbal is None:
@@ -278,24 +280,35 @@ class AutoAimNode(Node):
         muzzle_pos = T_odom_muzzle[:3, 3] if T_odom_muzzle is not None else np.zeros(3, dtype=np.float64)
 
         poses: List[ArmorPose3D] = []
+        prev_yaw = float(self.tracker._x[6]) if self.tracker._active else None
         for a in armors:
-            pose = self.observer.solve(a, self._K, self._D, T_odom_cam, stamp_s)
+            pose = self.observer.solve(a, self._K, self._D, T_odom_cam, stamp_s, prev_yaw_odom=prev_yaw)
             if pose is not None:
                 poses.append(pose)
                 self._reproj_list.append(pose.reproj_error_px)
-
-        # Offline GT accuracy check (does NOT feed into control!)
-        if self.enable_gt_eval and poses and self._gt_armors_map and self._last_odom_in_map is not None:
-            p_map_est = poses[0].position_odom + self._last_odom_in_map
-            min_err = min(float(np.linalg.norm(p_map_est - g)) for g in self._gt_armors_map.values())
-            if min_err < 1.5:
-                self._gt_pos_err_list.append(min_err)
 
         # S3: EKF Tracking & State Estimation
         state = self.tracker.update(poses, stamp_s)
         if self._was_valid and not state.valid:
             self._lost_events += 1
         self._was_valid = state.valid
+
+        # Offline GT accuracy check using exact time-synced T_map_odom (does NOT feed into control!)
+        if self.enable_gt_eval and self._gt_armors_map:
+            T_map_odom = self.tf_buf.lookup_edge('map', 'odom', stamp_s, max_extrap_s=0.35)
+            if T_map_odom is not None:
+                R_mo, t_mo = T_map_odom[:3, :3], T_map_odom[:3, 3]
+                if poses:
+                    p_map_est = R_mo @ poses[0].position_odom + t_mo
+                    min_err = min(float(np.linalg.norm(p_map_est - g)) for g in self._gt_armors_map.values())
+                    if min_err < 1.5:
+                        self._gt_pos_err_list.append(min_err)
+                if state.valid:
+                    ekf_armor_odom = self.tracker.current_armor_pos(state)
+                    p_map_ekf = R_mo @ ekf_armor_odom + t_mo
+                    min_ekf_err = min(float(np.linalg.norm(p_map_ekf - g)) for g in self._gt_armors_map.values())
+                    if min_ekf_err < 1.5:
+                        self._gt_ekf_err_list.append(min_ekf_err)
 
         # S4: Ballistics + Lead + Fire Decision
         cur_yaw, cur_pitch = gimbal_rot_to_yaw_pitch_deg(T_odom_gimbal[:3, :3])
@@ -365,7 +378,8 @@ class AutoAimNode(Node):
             'detect_time_ms_p95': round(float(np.percentile(self._det_ms_list, 95)), 3) if self._det_ms_list else 0.0,
             'e2e_time_ms_mean': round(float(np.mean(self._e2e_ms_list)), 3) if self._e2e_ms_list else 0.0,
             'reproj_error_px_mean': round(float(np.mean(self._reproj_list)), 3) if self._reproj_list else 0.0,
-            'gt_pos_error_m_mean': round(float(np.mean(self._gt_pos_err_list)), 4) if self._gt_pos_err_list else None,
+            'gt_pnp_pos_error_m_mean': round(float(np.mean(self._gt_pos_err_list)), 4) if self._gt_pos_err_list else None,
+            'gt_ekf_pos_error_m_mean': round(float(np.mean(self._gt_ekf_err_list)), 4) if self._gt_ekf_err_list else None,
             'lost_events': self._lost_events,
             'fire_commands': self._fire_cmds,
         }
@@ -376,21 +390,30 @@ class AutoAimNode(Node):
 
 
 def main(args=None):
+    from rclpy.executors import ExternalShutdownException
     rclpy.init(args=args)
     node = AutoAimNode()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):
         pass
     finally:
         node.export_metrics_json()
-        # Drop target cleanly on exit
-        stop_cmd = GimbalCmd()
-        stop_cmd.distance = -1.0
-        stop_cmd.fire_advice = False
-        node._cmd_pub.publish(stop_cmd)
-        node.destroy_node()
-        rclpy.shutdown()
+        # Drop target cleanly on exit when ROS 2 context is still active
+        if rclpy.ok():
+            try:
+                stop_cmd = GimbalCmd()
+                stop_cmd.distance = -1.0
+                stop_cmd.fire_advice = False
+                node._cmd_pub.publish(stop_cmd)
+            except Exception:
+                pass
+        try:
+            node.destroy_node()
+        except Exception:
+            pass
+        if rclpy.ok():
+            rclpy.shutdown()
 
 
 if __name__ == '__main__':

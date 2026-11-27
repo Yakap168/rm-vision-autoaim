@@ -8,7 +8,7 @@ autoaim_node:
     detector_backend: "traditional"     # 识别后端: "traditional"（路线A）或 "dl"（路线B 神经网络）
     enable_debug_viz: true              # 是否发布/保存识别与重投影调试图
     debug_output_dir: "results/debug"   # 调试图像与评测报告输出目录
-    metrics_json_path: "results/metrics_report.json"
+    metrics_json_path: "results/daedalus_live_metrics.json"  # 实时/回放运行指标导出路径（不覆盖合成基准 metrics_report.json）
     enable_gt_eval: true                # 是否使用 /tf 中的 armor_<id> 真值进行离线精度对拍（不参与控制）
     control_rate_hz: 60.0               # 控制输出上限频率 (Hz)
 
@@ -18,13 +18,13 @@ autoaim_node:
       adaptive_thresh_k: 2.2            # 自适应阈值系数: T = max(min_diff_thresh, mean + k * std) 抑制曝光变化
       min_diff_thresh: 55               # 颜色通道差值最低门限 (B-R 或 R-B)
       min_brightness: 110               # 灯条亮度下限 (V 通道 / 灰度)
-      light_min_area: 12.0              # 粗检坐标系下灯条最小轮廓面积 (px^2)
-      light_min_aspect: 1.5             # 灯条最小长宽比 (height / width)
-      light_max_aspect: 16.0            # 灯条最大长宽比
-      light_max_tilt_deg: 38.0          # 灯条相对竖直方向最大倾角 (deg)
+      light_min_area: 3.5               # 粗检坐标系下灯条最小轮廓面积 (px^2, 兼容 Daedalus 真实细灯条与远距目标)
+      light_min_aspect: 1.4             # 灯条最小长宽比 (height / width)
+      light_max_aspect: 28.0            # 灯条最大长宽比 (兼容斜视细长灯条)
+      light_max_tilt_deg: 42.0          # 灯条相对竖直方向最大倾角 (deg)
       pair_max_angle_diff_deg: 16.0     # 配对灯条最大倾角差 (deg)
       pair_min_len_ratio: 0.45          # 配对灯条最小长度比 (min/max)
-      pair_min_center_y_ratio: 0.65     # 灯条中心 y 偏差 / 平均灯条高 最大值
+      pair_min_center_y_ratio: 0.90     # 沿灯条轴向中心偏差 / 平均灯条高 最大值 (兼容俯仰角透视倾斜)
       pair_min_width_ratio: 0.52        # 装甲板宽高比下限 (兼容 >60° 大角度斜视透视缩短)
       pair_max_width_ratio: 5.2         # 装甲板宽高比上限 (大装甲可达 ~4.2)
       large_armor_ratio_thresh: 3.15    # 判定为大装甲板的宽高比阈值

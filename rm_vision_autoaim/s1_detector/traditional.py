@@ -19,13 +19,13 @@ class TraditionalArmorDetector:
         self.adaptive_thresh_k = float(p.get('adaptive_thresh_k', 2.2))
         self.min_diff_thresh = int(p.get('min_diff_thresh', 55))
         self.min_brightness = int(p.get('min_brightness', 110))
-        self.light_min_area = float(p.get('light_min_area', 12.0))
-        self.light_min_aspect = float(p.get('light_min_aspect', 1.5))
-        self.light_max_aspect = float(p.get('light_max_aspect', 16.0))
-        self.light_max_tilt_deg = float(p.get('light_max_tilt_deg', 38.0))
+        self.light_min_area = float(p.get('light_min_area', 3.5))
+        self.light_min_aspect = float(p.get('light_min_aspect', 1.4))
+        self.light_max_aspect = float(p.get('light_max_aspect', 28.0))
+        self.light_max_tilt_deg = float(p.get('light_max_tilt_deg', 42.0))
         self.pair_max_angle_diff_deg = float(p.get('pair_max_angle_diff_deg', 16.0))
         self.pair_min_len_ratio = float(p.get('pair_min_len_ratio', 0.45))
-        self.pair_min_center_y_ratio = float(p.get('pair_min_center_y_ratio', 0.65))
+        self.pair_min_center_y_ratio = float(p.get('pair_min_center_y_ratio', 0.90))
         self.pair_min_width_ratio = float(p.get('pair_min_width_ratio', 0.52))
         self.pair_max_width_ratio = float(p.get('pair_max_width_ratio', 5.2))
         self.large_armor_ratio_thresh = float(p.get('large_armor_ratio_thresh', 3.15))
@@ -119,10 +119,10 @@ class TraditionalArmorDetector:
             if abs(tilt_rad) > max_tilt_rad:
                 continue
 
-            # Reject overly sparse / noisy blobs (close-range bloomed merged shapes)
+            # Reject overly sparse / noisy blobs (allow thin 1.5-2px tilted Daedalus LED strips)
             rect_area = w * h
             fill_ratio = area / max(rect_area, 1e-3)
-            if fill_ratio < 0.35:
+            if fill_ratio < 0.20:
                 continue
 
             # Inset endpoints slightly by half bar width to compensate for optical/glow endcaps
@@ -256,12 +256,17 @@ class TraditionalArmorDetector:
                 if not (self.pair_min_width_ratio <= width_ratio <= self.pair_max_width_ratio):
                     continue
 
-                # 4. Vertical alignment & center-line angle
-                y_ratio = abs(float(diff_c[1])) / max(avg_len, 1e-3)
+                # 4. Alignment relative to mean lightbar axis (invariant to camera pitch/perspective roll)
+                avg_tilt = 0.5 * (li.tilt_rad + lj.tilt_rad)
+                bar_dir = np.array([math.sin(avg_tilt), math.cos(avg_tilt)], dtype=np.float64)
+                bar_perp = np.array([math.cos(avg_tilt), -math.sin(avg_tilt)], dtype=np.float64)
+                along_bar = abs(float(np.dot(diff_c, bar_dir)))
+                perp_bar = max(abs(float(np.dot(diff_c, bar_perp))), 1e-3)
+                y_ratio = along_bar / max(avg_len, 1e-3)
                 if y_ratio > self.pair_min_center_y_ratio:
                     continue
 
-                center_ang = abs(math.atan2(float(diff_c[1]), max(abs(float(diff_c[0])), 1e-3)))
+                center_ang = abs(math.atan2(along_bar, perp_bar))
                 if center_ang > max_center_ang:
                     continue
 
