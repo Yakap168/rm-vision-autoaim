@@ -1,0 +1,371 @@
+{
+  "project": "RM 26-Autumn Vision Assessment (rm_vision_autoaim)",
+  "timestamp": "2026-11-27 22:27:58",
+  "camera_intrinsics_daedalus": {
+    "width": 1440,
+    "height": 1080,
+    "fx": 1303.675,
+    "fy": 1303.675,
+    "cx": 720.0,
+    "cy": 540.0
+  },
+  "headline_kpis": {
+    "I1_s1_route_a_accuracy_standard": 1.0,
+    "I1_s1_route_b_mAP_0_5": 0.98,
+    "I2_s1_route_a_cpu_ms_1440x1080": 1.7,
+    "I2_s1_route_b_cpu_ms_1440x1080": 1.28,
+    "I3_s2_static_dist_err_pct": 3.26,
+    "I3_s2_static_lat_angle_err_deg": 0.0123,
+    "I4_s2_oblique_68deg_flips_ippe": 0,
+    "I5_s3_pred_100ms_err_m": 0.035,
+    "I5_s3_pred_200ms_err_m": 0.0548,
+    "I6_s3_lost_trigger_ms": 20.0,
+    "I6_s3_reacquire_ms": 20.0,
+    "I7_s4_first_shot_hit_rate_pct": 47.6,
+    "I8_s4_continuous_hit_rate_pct": 65.7,
+    "e2e_pipeline_time_ms": 2.7,
+    "e2e_theoretical_fps": 370.8,
+    "S5_rune_hit_rate_pct": 100.0
+  },
+  "S1_detector": {
+    "route_a": {
+      "name": "Route A: Traditional Lightbar Geometry",
+      "precision_all": 1.0,
+      "recall_all": 0.8333,
+      "accuracy_standard_scenes": 1.0,
+      "mAP_0_5": 0.875,
+      "corner_err_px_mean": 1.05,
+      "cpu_time_ms_mean": 1.7,
+      "cpu_time_ms_p95": 3.54,
+      "breakdown": {
+        "normal": {
+          "recall": 1.0,
+          "precision": 1.0
+        },
+        "oblique": {
+          "recall": 1.0,
+          "precision": 1.0
+        },
+        "exposure": {
+          "recall": 1.0,
+          "precision": 1.0
+        },
+        "multi_robot": {
+          "recall": 1.0,
+          "precision": 1.0
+        },
+        "single_bar_occ": {
+          "recall": 0.0,
+          "precision": 0.0
+        }
+      }
+    },
+    "route_b": {
+      "name": "Route B: ArmorMiniKeypointNet (Neural)",
+      "precision_all": 0.9653,
+      "recall_all": 0.9653,
+      "accuracy_standard_scenes": 0.92,
+      "mAP_0_5": 0.98,
+      "corner_err_px_mean": 2.66,
+      "cpu_time_ms_mean": 1.28,
+      "cpu_time_ms_p95": 1.56,
+      "breakdown": {
+        "normal": {
+          "recall": 1.0,
+          "precision": 1.0
+        },
+        "oblique": {
+          "recall": 0.875,
+          "precision": 0.875
+        },
+        "exposure": {
+          "recall": 1.0,
+          "precision": 1.0
+        },
+        "multi_robot": {
+          "recall": 0.958,
+          "precision": 0.958
+        },
+        "single_bar_occ": {
+          "recall": 1.0,
+          "precision": 1.0
+        }
+      },
+      "train_samples": 340,
+      "final_train_loss": 0.0011
+    }
+  },
+  "S2_observer": {
+    "distances_m": [
+      2.0,
+      3.0,
+      4.5,
+      6.0,
+      8.0,
+      10.0
+    ],
+    "distance_err_pct": {
+      "IPPE_SQUARE": [
+        1.473,
+        1.692,
+        1.809,
+        3.721,
+        5.653,
+        5.212
+      ],
+      "SQPNP": [
+        6.733,
+        7.593,
+        6.21,
+        5.216,
+        3.143,
+        3.388
+      ],
+      "ITERATIVE": [
+        0.868,
+        1.412,
+        2.102,
+        3.365,
+        6.332,
+        5.555
+      ]
+    },
+    "lateral_angle_err_deg": {
+      "IPPE_SQUARE": [
+        0.0096,
+        0.0129,
+        0.0137,
+        0.0112,
+        0.0144,
+        0.0122
+      ],
+      "SQPNP": [
+        0.0295,
+        0.0192,
+        0.0111,
+        0.0099,
+        0.0108,
+        0.0153
+      ],
+      "ITERATIVE": [
+        0.0184,
+        0.0116,
+        0.0124,
+        0.0125,
+        0.0098,
+        0.0106
+      ]
+    },
+    "oblique_angles_deg": [
+      0.0,
+      15.0,
+      30.0,
+      45.0,
+      55.0,
+      62.0,
+      68.0
+    ],
+    "oblique_yaw_err_deg": {
+      "IPPE_SQUARE": [
+        14.12,
+        7.49,
+        3.39,
+        3.04,
+        1.91,
+        1.57,
+        1.29
+      ],
+      "SQPNP": [
+        17.65,
+        20.08,
+        39.66,
+        34.35,
+        39.97,
+        50.92,
+        75.7
+      ],
+      "ITERATIVE": [
+        14.42,
+        23.29,
+        35.13,
+        37.59,
+        44.67,
+        32.34,
+        75.58
+      ]
+    },
+    "oblique_flip_counts": {
+      "IPPE_SQUARE": 0,
+      "SQPNP": 32,
+      "ITERATIVE": 32
+    },
+    "ippe_static_dist_err_pct_mean": 3.26,
+    "ippe_static_lat_angle_err_deg_mean": 0.0123
+  },
+  "S3_estimator": {
+    "pred_100ms_err_m_mean": 0.035,
+    "pred_200ms_err_m_mean": 0.0548,
+    "lost_trigger_latency_ms": 20.0,
+    "reacquire_latency_ms": 20.0,
+    "nis_mean_dof4": 0.655
+  },
+  "S4_planner": {
+    "ballistic_comparison": [
+      {
+        "distance_m": 2.0,
+        "approx_pitch_deg": 5.1823,
+        "exact_pitch_deg": 5.1897,
+        "pitch_diff_deg": 0.0074,
+        "approx_drop_err_mm": 0.26,
+        "exact_drop_err_mm": 0.0,
+        "tof_approx_ms": 80.0,
+        "tof_exact_ms": 80.33
+      },
+      {
+        "distance_m": 4.0,
+        "approx_pitch_deg": 3.941,
+        "exact_pitch_deg": 3.9495,
+        "pitch_diff_deg": 0.0085,
+        "approx_drop_err_mm": 0.6,
+        "exact_drop_err_mm": -0.0,
+        "tof_approx_ms": 160.0,
+        "tof_exact_ms": 160.38
+      },
+      {
+        "distance_m": 6.0,
+        "approx_pitch_deg": 4.1232,
+        "exact_pitch_deg": 4.1372,
+        "pitch_diff_deg": 0.014,
+        "approx_drop_err_mm": 1.47,
+        "exact_drop_err_mm": -0.0,
+        "tof_approx_ms": 240.0,
+        "tof_exact_ms": 240.63
+      },
+      {
+        "distance_m": 8.0,
+        "approx_pitch_deg": 4.6612,
+        "exact_pitch_deg": 4.6852,
+        "pitch_diff_deg": 0.024,
+        "approx_drop_err_mm": 3.34,
+        "exact_drop_err_mm": 0.0,
+        "tof_approx_ms": 320.0,
+        "tof_exact_ms": 321.07
+      },
+      {
+        "distance_m": 10.0,
+        "approx_pitch_deg": 5.3405,
+        "exact_pitch_deg": 5.38,
+        "pitch_diff_deg": 0.0395,
+        "approx_drop_err_mm": 6.86,
+        "exact_drop_err_mm": 0.0,
+        "tof_approx_ms": 400.0,
+        "tof_exact_ms": 401.77
+      },
+      {
+        "distance_m": 15.0,
+        "approx_pitch_deg": 7.2784,
+        "exact_pitch_deg": 7.39,
+        "pitch_diff_deg": 0.1116,
+        "approx_drop_err_mm": 28.8,
+        "exact_drop_err_mm": -0.0,
+        "tof_approx_ms": 600.0,
+        "tof_exact_ms": 605.03
+      }
+    ],
+    "scenarios": [
+      {
+        "scenario": "A_static_3m",
+        "trials": 3,
+        "shots": 129,
+        "hits": 126,
+        "continuous_hit_rate_pct": 97.7,
+        "first_shot_hits": 3,
+        "first_shots": 3,
+        "first_shot_hit_rate_pct": 100.0
+      },
+      {
+        "scenario": "A_static_6m",
+        "trials": 3,
+        "shots": 129,
+        "hits": 123,
+        "continuous_hit_rate_pct": 95.3,
+        "first_shot_hits": 3,
+        "first_shots": 3,
+        "first_shot_hit_rate_pct": 100.0
+      },
+      {
+        "scenario": "A_static_10m",
+        "trials": 3,
+        "shots": 104,
+        "hits": 56,
+        "continuous_hit_rate_pct": 53.8,
+        "first_shot_hits": 2,
+        "first_shots": 3,
+        "first_shot_hit_rate_pct": 66.7
+      },
+      {
+        "scenario": "B_translate",
+        "trials": 3,
+        "shots": 89,
+        "hits": 53,
+        "continuous_hit_rate_pct": 59.6,
+        "first_shot_hits": 0,
+        "first_shots": 3,
+        "first_shot_hit_rate_pct": 0.0
+      },
+      {
+        "scenario": "C_spin_trans",
+        "trials": 3,
+        "shots": 88,
+        "hits": 27,
+        "continuous_hit_rate_pct": 30.7,
+        "first_shot_hits": 2,
+        "first_shots": 3,
+        "first_shot_hit_rate_pct": 66.7
+      },
+      {
+        "scenario": "D_occlusion",
+        "trials": 3,
+        "shots": 110,
+        "hits": 46,
+        "continuous_hit_rate_pct": 41.8,
+        "first_shot_hits": 0,
+        "first_shots": 3,
+        "first_shot_hit_rate_pct": 0.0
+      },
+      {
+        "scenario": "E_oblique_62d",
+        "trials": 3,
+        "shots": 111,
+        "hits": 68,
+        "continuous_hit_rate_pct": 61.3,
+        "first_shot_hits": 0,
+        "first_shots": 3,
+        "first_shot_hit_rate_pct": 0.0
+      }
+    ],
+    "overall_first_shot_hit_rate_pct": 47.6,
+    "overall_continuous_hit_rate_pct": 65.7,
+    "total_shots": 760,
+    "total_hits": 499,
+    "observer_to_planner_ms_mean": 0.997
+  },
+  "S5_power_rune": {
+    "mode_detected": "large",
+    "clockwise_detected": true,
+    "gt_params": {
+      "a": 0.935,
+      "omega": 1.942,
+      "phi": 0.65
+    },
+    "fitted_params": {
+      "a": 0.9344,
+      "omega": 1.9396,
+      "phi": 0.6834,
+      "rmse_rad_s": 0.0667
+    },
+    "converge_time_s": 0.75,
+    "steady_lead_err_deg_mean": 0.263,
+    "simulated_rune_hit_rate_pct": 100.0
+  }
+}

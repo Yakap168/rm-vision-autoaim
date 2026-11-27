@@ -1,0 +1,58 @@
+{
+  "published_frames": 30,
+  "elapsed_s": 23.51,
+  "cmds_received_total": 30,
+  "cmds_valid_target": 26,
+  "cmds_lost_minus_one": 4,
+  "cmds_fire_advice_true": 19,
+  "sample_cmds": [
+    {
+      "yaw": -0.71,
+      "pitch": 1.77,
+      "distance": 3.735,
+      "fire_advice": false
+    },
+    {
+      "yaw": -0.7,
+      "pitch": 1.7,
+      "distance": 3.408,
+      "fire_advice": false
+    },
+    {
+      "yaw": -0.57,
+      "pitch": 1.77,
+      "distance": 3.747,
+      "fire_advice": false
+    },
+    {
+      "yaw": -0.54,
+      "pitch": 1.73,
+      "distance": 3.559,
+      "fire_advice": false
+    },
+    {
+      "yaw": -0.49,
+      "pitch": 1.73,
+      "distance": 3.562,
+      "fire_advice": false
+    },
+    {
+      "yaw": 0.0,
+      "pitch": 0.0,
+      "distance": -1.0,
+      "fire_advice": false
+    },
+    {
+      "yaw": 0.0,
+      "pitch": 0.0,
+      "distance": -1.0,
+      "fire_advice": false
+    },
+    {
+      "yaw": 0.0,
+      "pitch": 0.0,
+      "distance": -1.0,
+      "fire_advice": false
+    }
+  ]
+}

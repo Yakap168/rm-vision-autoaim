@@ -1,0 +1,90 @@
+# RoboMaster 26秋视觉考核项目 — 完整外置参数配置文件
+# 所有参数均可在启动时通过 ros2 launch --ros-args --params-file 覆盖
+
+autoaim_node:
+  ros__parameters:
+    # ===================== 全局设置 =====================
+    target_color: "blue"                # 敌方目标颜色: "blue" 或 "red"（仿真中己方为红方，目标为蓝方）
+    detector_backend: "traditional"     # 识别后端: "traditional"（路线A）或 "dl"（路线B 神经网络）
+    enable_debug_viz: true              # 是否发布/保存识别与重投影调试图
+    debug_output_dir: "results/debug"   # 调试图像与评测报告输出目录
+    metrics_json_path: "results/metrics_report.json"
+    enable_gt_eval: true                # 是否使用 /tf 中的 armor_<id> 真值进行离线精度对拍（不参与控制）
+    control_rate_hz: 60.0               # 控制输出上限频率 (Hz)
+
+    # ===================== S1 · 识别参数 (传统灯条几何法) =====================
+    detector:
+      coarse_scale: 0.5                 # 粗检下采样倍率 (0.5 -> 720x540)，兼顾 CPU ≤ 8ms 耗时与全分辨率亚像素角点精度
+      adaptive_thresh_k: 2.2            # 自适应阈值系数: T = max(min_diff_thresh, mean + k * std) 抑制曝光变化
+      min_diff_thresh: 55               # 颜色通道差值最低门限 (B-R 或 R-B)
+      min_brightness: 110               # 灯条亮度下限 (V 通道 / 灰度)
+      light_min_area: 12.0              # 粗检坐标系下灯条最小轮廓面积 (px^2)
+      light_min_aspect: 1.5             # 灯条最小长宽比 (height / width)
+      light_max_aspect: 16.0            # 灯条最大长宽比
+      light_max_tilt_deg: 38.0          # 灯条相对竖直方向最大倾角 (deg)
+      pair_max_angle_diff_deg: 16.0     # 配对灯条最大倾角差 (deg)
+      pair_min_len_ratio: 0.45          # 配对灯条最小长度比 (min/max)
+      pair_min_center_y_ratio: 0.65     # 灯条中心 y 偏差 / 平均灯条高 最大值
+      pair_min_width_ratio: 0.52        # 装甲板宽高比下限 (兼容 >60° 大角度斜视透视缩短)
+      pair_max_width_ratio: 5.2         # 装甲板宽高比上限 (大装甲可达 ~4.2)
+      large_armor_ratio_thresh: 3.15    # 判定为大装甲板的宽高比阈值
+      max_center_angle_deg: 28.0        # 两灯条中心连线相对水平方向最大倾角 (deg)
+      min_score: 0.45                   # 装甲板综合置信度阈值
+      dl_model_path: "models/armor_cnn_kp.npz"  # 路线B轻量卷积/MLP关键点检测模型路径
+
+    # ===================== S2 · 观测器参数 (TF + PnP) =====================
+    observer:
+      world_frame: "odom"               # 观测输出世界坐标系 (Daedalus 中 odom 与 map 平行且原点在云台)
+      camera_frame: "camera_optical_frame"
+      muzzle_frame: "muzzle_link"
+      pnp_method: "IPPE_SQUARE"         # PnP 算法: "IPPE_SQUARE" | "SQPNP" | "ITERATIVE"
+      # RM 标准装甲板灯条端点物理尺寸 (单位: m)
+      small_armor_width: 0.135          # 小装甲两灯条中心水平间距 (m)
+      small_armor_height: 0.055         # 小装甲灯条有效发光高度 (m)
+      large_armor_width: 0.230          # 大装甲两灯条中心水平间距 (m)
+      large_armor_height: 0.055         # 大装甲灯条有效发光高度 (m)
+      min_valid_dist_m: 0.35            # 合理距离下限 (m)
+      max_valid_dist_m: 18.0            # 合理距离上限 (m)
+      max_reproj_err_px: 12.0           # PnP 重投影误差合理上限 (px)
+      tf_sync_timeout_s: 0.03           # TF 时间戳插值容忍窗口 (s)
+
+    # ===================== S3 · 估计器参数 (8维 EKF + 跟踪管理) =====================
+    estimator:
+      # 状态向量 x = [xc, yc, zc, vxc, vyc, vzc, yaw, vyaw]^T (odom系下敌方底盘中心 + 装甲相位)
+      q_pos: 0.002                      # 底盘位置过程噪声强度 (m^2/s)
+      q_vel: 6.5                        # 连续白噪声加速度功率谱密度 (m^2/s^3, 平衡10m静态平滑与2m/s机动)
+      q_yaw: 0.02                       # 航向角过程噪声强度 (rad^2/s)
+      q_vyaw: 18.0                      # 角加速度功率谱密度 (rad^2/s^3)
+      r_pos_base: 0.0005                # 基准径向深度观测方差 (m^2, 横向按单目射线各向异性缩紧)
+      r_pos_dist_scale: 0.00025         # 距离相关的径向观测方差增长系数 (单目深度误差 ~ d^2)
+      r_yaw: 0.025                      # 观测装甲朝向角方差 (rad^2)
+      assoc_max_dist_m: 0.70            # 观测-目标关联门限 (m)
+      armor_switch_yaw_thresh_rad: 0.78 # 判定为同目标装甲板切换的 yaw 跳变门限 (rad)
+      armor_radius_m: 0.26              # 步兵底盘装甲板旋转半径 (m)
+      lost_timeout_s: 0.025             # 目标丢失判定时延上限 (s, 需 ≤ 30ms 内触发 distance=-1.0)
+      reacquire_keep_s: 0.65            # 丢失后保留先验记忆窗口 (s, 支持 0.5s 遮挡后 ≤ 50ms 快速重捕)
+      min_converged_frames: 8           # 冷启动收敛所需最小观测帧数 (~0.27s, 避免冷启动未收敛乱发弹)
+
+    # ===================== S4 · 规划器参数 (弹道 + 提前量 + 开火决策) =====================
+    planner:
+      bullet_speed_mps: 25.0            # 弹丸初速 (m/s, 匹配 Daedalus config.toml)
+      gravity_mps2: 9.81                # 重力加速度 (m/s^2)
+      enable_air_drag: false            # 是否启用空气阻力 (Daedalus 默认 aerodynamics.enabled = false)
+      drag_k: 0.0098                    # 阻力系数 k/m = 0.5 * rho * Cd * A / m (启用气动时使用)
+      ballistic_method: "iterative_rk4" # 弹道算法: "approx_gravity" | "iterative_rk4"
+      tof_fixed_point_iters: 6          # 飞行时间不动点迭代次数
+      system_latency_s: 0.028           # 端到端系统延迟补偿 (图像采集+解算+PID滞后, s)
+      fire_yaw_thresh_deg: 2.2          # 允许开火的 yaw 误差门限 (deg)
+      fire_pitch_thresh_deg: 2.0        # 允许开火的 pitch 误差门限 (deg)
+      fire_max_vyaw_rad_s: 9.5          # 超过该自转角速度时仅在装甲板正对窗口开火
+      fire_min_confidence: 0.55         # 允许开火的最小跟踪置信度
+      output_ema_alpha: 1.0             # 云台指令平滑系数 (Daedalus内置PID位置环已自带低通，1.0消除双重滞后)
+      prefer_next_armor_vyaw: 3.5       # 自转角速度大于此值且当前装甲即将转离时，提前切向下一块装甲
+
+    # ===================== S5 · 能量机关参数 =====================
+    power_rune:
+      small_omega_rad_s: 1.04719755     # 小符固定角速度 pi/3 (rad/s)
+      radius_m: 0.70                    # 能量机关扇叶半径 (m)
+      fit_min_samples: 25               # 正弦在线拟合所需最少观测点数
+      fit_window_s: 3.5                 # 滑动拟合时间窗 (s)
+      max_fit_rmse_rad_s: 0.18          # 允许开火的角速度拟合 RMSE 门限 (rad/s)
